@@ -778,7 +778,7 @@ effect_size(ab, group="variant", value="converted")
 
 ```text
 comparison  cohen_h  lift_pct interpretation
-    A vs B     0.34      75.0         medium
+    A vs B     0.34      75.0          small
 ```
 
 The `interpretation` column labels the magnitude (negligible / small / medium / large), so a raw number is never left without context.

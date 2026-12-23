@@ -682,20 +682,13 @@ def _suggest_transform(skew, series):
     return "yeo-johnson"
 
 
-def _interpret_d(d):
-    if d < 0.2:
+def _interpret_effect(size):
+    """Cohen's (1988) cut points, which are the same for d and h."""
+    if size < 0.2:
         return "negligible"
-    if d < 0.5:
+    if size < 0.5:
         return "small"
-    if d < 0.8:
-        return "medium"
-    return "large"
-
-
-def _interpret_h(h):
-    if h < 0.2:
-        return "small"
-    if h < 0.5:
+    if size < 0.8:
         return "medium"
     return "large"
 
@@ -964,7 +957,7 @@ def effect_size(df: pd.DataFrame, group: str, value: str, decimals: Optional[int
             "comparison": f"{g1} vs {g2}",
             "cohen_h": _round(float(h), decimals),
             "lift_pct": _round(float(lift), decimals),
-            "interpretation": _interpret_h(h),
+            "interpretation": _interpret_effect(h),
         }])
 
     if not pd.api.types.is_numeric_dtype(data[value]):
@@ -984,7 +977,7 @@ def effect_size(df: pd.DataFrame, group: str, value: str, decimals: Optional[int
         "cohen_d": _round(float(d), decimals),
         "hedges_g": _round(float(g), decimals),
         "mean_diff": _round(mean_diff, decimals),
-        "interpretation": _interpret_d(abs(d)),
+        "interpretation": _interpret_effect(abs(d)),
     }])
 
 
