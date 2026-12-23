@@ -906,10 +906,15 @@ def permutation_test(a, b, statistic=None, n_permutations: int = 1000,
     n_a = len(a)
     rng = np.random.default_rng(random_state)
 
+    # A relabelling that ties with the observed value can differ in the last bits.
+    scale = np.abs(combined).max() if statistic is _mean_diff else observed
+    tolerance = 100 * np.finfo(float).eps * scale
+    threshold = observed - tolerance if np.isfinite(observed) else observed
+
     count = 0
     for _ in range(n_permutations):
         rng.shuffle(combined)
-        if abs(statistic(combined[:n_a], combined[n_a:])) >= observed:
+        if abs(statistic(combined[:n_a], combined[n_a:])) >= threshold:
             count += 1
     return _round_p(float((count + 1) / (n_permutations + 1)), decimals)
 
