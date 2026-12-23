@@ -340,6 +340,20 @@ def test_effect_size_large_difference():
     assert effect_size(df, group="g", value="v")["interpretation"].iloc[0] == "large"
 
 
+@pytest.mark.parametrize("rate_a, rate_b, label", [
+    (50, 45, "negligible"),  # h = 0.10
+    (35, 20, "small"),       # h = 0.34
+    (60, 32, "medium"),      # h = 0.57
+    (90, 40, "large"),       # h = 1.13
+])
+def test_effect_size_cohen_h_labels(rate_a, rate_b, label):
+    df = pd.DataFrame({
+        "g": ["A"] * 100 + ["B"] * 100,
+        "v": [1] * rate_a + [0] * (100 - rate_a) + [1] * rate_b + [0] * (100 - rate_b),
+    })
+    assert effect_size(df, group="g", value="v")["interpretation"].iloc[0] == label
+
+
 def test_effect_size_binary_outcome():
     df = pd.DataFrame({
         "variant": ["A"] * 100 + ["B"] * 100,
