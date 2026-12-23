@@ -135,6 +135,34 @@ def _encode_target(target: pd.Series) -> tuple[np.ndarray, bool]:
     return codes.astype(float), True
 
 
+def _plain(value):
+    """Prepare ``value`` for ``str``: full arrays, sorted dict keys and sets."""
+    if isinstance(value, np.ndarray):
+        value = value.tolist()
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _plain(value[k]) for k in sorted(value, key=repr)}
+    if isinstance(value, set):
+        return ("set", sorted((_plain(v) for v in value), key=repr))
+    return value
+
+
+def _stringify_unhashable(df: pd.DataFrame) -> pd.DataFrame:
+    """Copy of ``df`` with unhashable cells as text, so they can be counted."""
+    out = df.copy(deep=False)
+    for i, (_, col) in enumerate(df.items()):
+        try:
+            col.nunique()
+        except (TypeError, NotImplementedError):  # NotImplementedError: Arrow types
+            text = col.map(
+                lambda v: v if pd.api.types.is_hashable(v) else str(_plain(v)),
+                na_action="ignore",
+            )
+            out.isetitem(i, text.astype(object))
+    return out
+
+
 def _summarize(df: pd.DataFrame):
     """Per-column (dtype, missing %, missing flag, cardinality) summary."""
     rows, sparks = [], {}
@@ -700,7 +728,7 @@ def profiler(data, target=None) -> ProfileReport:
         ``.errors``, ``.warnings``, ``.issues`` and ``.to_frame()`` for
         programmatic use.
     """
-    df = _to_pandas(data)
+    df = _stringify_unhashable(_to_pandas(data))
 
     # Normalise target(s) to a list of names, then set them aside.
     if target is None:

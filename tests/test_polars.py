@@ -6,7 +6,7 @@ import pandas as pd  # noqa: E402
 from percentify import (  # noqa: E402
     change, vif, missing, cv, outliers,
     pca_variance, pca_loadings, pca_transform, imbalance, difference, split, display,
-    correlate, skew_report, bootstrap_ci, permutation_test, effect_size,
+    correlate, skew_report, bootstrap_ci, permutation_test, effect_size, profiler,
 )
 
 
@@ -237,3 +237,12 @@ def test_pandas_input_unchanged():
 def test_scalar_input_unchanged():
     assert change(100, 150) == 50.0
     assert display(0.45, multiply=True) == "45.0%"
+
+
+def test_profiler_polars_list_and_struct_columns():
+    df = pl.DataFrame({
+        "tags": [["a"], ["b", "c"]] * 10,
+        "meta": [{"k": 1}, {"k": 2}] * 10,
+    })
+    summary = profiler(df).summary.set_index("column")
+    assert summary["cardinality"].to_dict() == {"tags": 2, "meta": 2}
