@@ -645,6 +645,7 @@ def imbalance(data, decimals: Optional[int] = 2) -> pd.DataFrame:
         return pd.DataFrame(columns=["class", "count", "pct"])
 
     counts = s.value_counts()
+    counts = counts[counts > 0]  # categoricals also list unused categories
     n = int(counts.sum())
     probs = counts.to_numpy(dtype=float) / n
 
@@ -657,8 +658,7 @@ def imbalance(data, decimals: Optional[int] = 2) -> pd.DataFrame:
     entropy = -(probs * np.log(probs)).sum()
     max_entropy = np.log(len(counts))
     entropy_pct = (entropy / max_entropy * 100.0) if max_entropy > 0 else 0.0
-    minority_count = counts.iloc[-1]
-    ratio = counts.iloc[0] / minority_count if minority_count != 0 else float("inf")
+    ratio = counts.iloc[0] / counts.iloc[-1]
 
     result.attrs["summary"] = {
         "n_classes": int(len(counts)),
