@@ -132,7 +132,7 @@ def _encode_target(target: pd.Series) -> tuple[np.ndarray, bool]:
     if pd.api.types.is_numeric_dtype(target) and not pd.api.types.is_bool_dtype(target):
         return target.to_numpy(dtype=float), False
     codes, _ = pd.factorize(target)
-    return codes.astype(float), True
+    return np.where(codes < 0, np.nan, codes), True  # -1 marks a missing label
 
 
 def _summarize(df: pd.DataFrame):
@@ -417,7 +417,8 @@ def check_leakage(df: pd.DataFrame, targets) -> list[Finding]:
                 if nun <= 1 or nun >= 0.5 * n:
                     continue  # constant or id-like handled elsewhere
                 tmp = pd.DataFrame({"f": s.astype("object"), "y": y}).dropna()
-                if len(tmp) < 10:
+                if (len(tmp) < 10 or tmp["y"].nunique() < 2
+                        or tmp["f"].nunique() >= 0.5 * len(tmp)):
                     continue
                 purity = (tmp.groupby("f")["y"]
                           .agg(lambda g: g.value_counts(normalize=True).max())
