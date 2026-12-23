@@ -242,3 +242,9 @@ def test_profiler_object_highcardinality_text_target_no_crash():
     row = ts[ts["column"] == "note"].iloc[0]
     assert "further diagnostic required" in row["balance"]
     assert "majority" not in row["balance"]
+
+
+def test_profiler_unused_target_category_is_not_imbalance():
+    y = pd.Categorical(["a"] * 30 + ["b"] * 30, categories=["a", "b", "c"])
+    report = profiler(pd.DataFrame({"x": range(60), "y": y}), target="y")
+    assert "imbalance" not in {f.code for f in report.findings}

@@ -227,6 +227,12 @@ def test_effect_size_polars():
     assert "cohen_d" in result.columns
 
 
+def test_imbalance_polars_enum_unused_category():
+    s = pl.Series(["a"] * 10 + ["b"] * 10, dtype=pl.Enum(["a", "b", "c"]))
+    result = imbalance(s)
+    assert sorted(result["class"].to_list()) == ["a", "b"]
+
+
 # ===== regression: pandas in still returns pandas =====
 
 def test_pandas_input_unchanged():
