@@ -1,3 +1,5 @@
+import warnings
+
 import pytest
 import numpy as np
 import pandas as pd
@@ -242,3 +244,51 @@ def test_profiler_object_highcardinality_text_target_no_crash():
     row = ts[ts["column"] == "note"].iloc[0]
     assert "further diagnostic required" in row["balance"]
     assert "majority" not in row["balance"]
+
+
+@pytest.mark.parametrize("cells", [
+    [[1], [2, 3], None],
+    [{"k": 1}, {"k": 2}, None],
+])
+def test_profiler_counts_unhashable_cells(cells):
+    df = pd.DataFrame({"nested": pd.Series(cells * 10, dtype=object), "const": [7] * 30})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", PercentifyWarning)
+        report = profiler(df)
+    row = report.summary.set_index("column").loc["nested"]
+    assert row["cardinality"] == 2
+    assert row["missing_pct"] == pytest.approx(100 / 3, abs=0.01)
+    assert row["dtype"] == "object"
+    assert ("const", "constant") in {(f.column, f.code) for f in report.findings}
+    assert df["nested"].iloc[0] == cells[0]  # the caller's data is unchanged
+
+
+@pytest.mark.parametrize("cells", [
+    [{"x": 1, "y": 2}, {"y": 2, "x": 1}],
+    [{8, 0}, {0, 8}],  # equal sets that iterate in another order
+])
+def test_profiler_counts_equal_cells_once(cells):
+    report = profiler(pd.DataFrame({"nested": pd.Series(cells * 12, dtype=object)}))
+    assert report.summary["cardinality"].iloc[0] == 1
+    assert "constant" in {f.code for f in report.findings}
+
+
+@pytest.mark.parametrize("kind", ["list", "struct"])
+def test_profiler_counts_arrow_nested_cells(kind):
+    pa = pytest.importorskip("pyarrow")
+    dtype, cells = {
+        "list": (pa.list_(pa.int64()), [[1], [2, 3], None]),
+        "struct": (pa.struct([("k", pa.int64())]), [{"k": 1}, {"k": 2}, None]),
+    }[kind]
+    df = pd.DataFrame({"nested": pd.Series(cells * 10, dtype=pd.ArrowDtype(dtype))})
+    row = profiler(df).summary.iloc[0]
+    assert row["cardinality"] == 2
+    assert row["missing_pct"] == pytest.approx(100 / 3, abs=0.01)
+
+
+def test_profiler_keeps_long_arrays_distinct():
+    a = np.arange(2000)
+    b = a.copy()
+    b[1000] = -1  # inside the part that str() of an array leaves out
+    df = pd.DataFrame({"nested": pd.Series([a, b, {"k": a}, {"k": b}], dtype=object)})
+    assert profiler(df).summary["cardinality"].iloc[0] == 4
