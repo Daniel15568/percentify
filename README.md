@@ -16,7 +16,7 @@
 Exploratory stats and data-quality diagnostics for pandas and **Polars** DataFrames. One call each.
 
 > [!TIP]
-> **⚡ Polars is first-class, not an afterthought.** Pass a Polars DataFrame or Series and get the same kind straight back, with no flag and no manual conversion. Every function works on both backends, which is what sets Percentify apart from the pandas-only tools.
+> **⚡ Polars or Pandas!** Pass a Polars or Pandas DataFrame or Series and get the same kind straight back, with no flag and no manual conversion. Every function works on both backends, which is what sets Percentify apart.
 
 Where a function wraps an existing library (pandas, scipy, statsmodels, scikit-learn), it names it, so you always know where to dig deeper.
 
