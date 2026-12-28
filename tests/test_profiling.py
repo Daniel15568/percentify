@@ -242,3 +242,31 @@ def test_profiler_object_highcardinality_text_target_no_crash():
     row = ts[ts["column"] == "note"].iloc[0]
     assert "further diagnostic required" in row["balance"]
     assert "majority" not in row["balance"]
+
+
+def test_profiler_leakage_with_missing_class_labels():
+    labels = ["yes", "no"] * 50
+    df = pd.DataFrame({
+        "copy_number": [int(v == "yes") for v in labels],
+        "copy_text": labels,
+        "y": [None] * 10 + labels[10:],
+    })
+    errors = {(f.column, f.code) for f in profiler(df, target="y").errors}
+    assert errors == {("copy_number", "leakage"), ("copy_text", "leakage")}
+
+
+def test_profiler_no_leakage_for_single_class_target():
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({
+        "text": rng.choice(["a", "b", "c"], 100),
+        "y": ["yes"] * 50 + [None] * 50,
+    })
+    assert "leakage" not in {f.code for f in profiler(df, target="y").findings}
+
+
+def test_profiler_no_leakage_for_sparse_labels():
+    rng = np.random.default_rng(0)
+    y = np.full(1000, None, dtype=object)
+    y[rng.choice(1000, 20, replace=False)] = rng.choice(["yes", "no"], 20)
+    df = pd.DataFrame({"text": [f"c{v}" for v in rng.integers(0, 400, 1000)], "y": y})
+    assert "leakage" not in {f.code for f in profiler(df, target="y").findings}
