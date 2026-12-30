@@ -1,3 +1,5 @@
+import warnings
+
 import pytest
 import numpy as np
 import pandas as pd
@@ -242,6 +244,80 @@ def test_profiler_object_highcardinality_text_target_no_crash():
     row = ts[ts["column"] == "note"].iloc[0]
     assert "further diagnostic required" in row["balance"]
     assert "majority" not in row["balance"]
+
+
+@pytest.mark.parametrize("cells", [
+    [[1], [2, 3], None],
+    [{"k": 1}, {"k": 2}, None],
+])
+def test_profiler_counts_unhashable_cells(cells):
+    df = pd.DataFrame({"nested": pd.Series(cells * 10, dtype=object), "const": [7] * 30})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", PercentifyWarning)
+        report = profiler(df)
+    row = report.summary.set_index("column").loc["nested"]
+    assert row["cardinality"] == 2
+    assert row["missing_pct"] == pytest.approx(100 / 3, abs=0.01)
+    assert row["dtype"] == "object"
+    assert ("const", "constant") in {(f.column, f.code) for f in report.findings}
+    assert df["nested"].iloc[0] == cells[0]  # the caller's data is unchanged
+
+
+@pytest.mark.parametrize("cells", [
+    [{"x": 1, "y": 2}, {"y": 2, "x": 1}],
+    [{8, 0}, {0, 8}],  # equal sets that iterate in another order
+])
+def test_profiler_counts_equal_cells_once(cells):
+    report = profiler(pd.DataFrame({"nested": pd.Series(cells * 12, dtype=object)}))
+    assert report.summary["cardinality"].iloc[0] == 1
+    assert "constant" in {f.code for f in report.findings}
+
+
+@pytest.mark.parametrize("kind", ["list", "struct"])
+def test_profiler_counts_arrow_nested_cells(kind):
+    pa = pytest.importorskip("pyarrow")
+    dtype, cells = {
+        "list": (pa.list_(pa.int64()), [[1], [2, 3], None]),
+        "struct": (pa.struct([("k", pa.int64())]), [{"k": 1}, {"k": 2}, None]),
+    }[kind]
+    df = pd.DataFrame({"nested": pd.Series(cells * 10, dtype=pd.ArrowDtype(dtype))})
+    row = profiler(df).summary.iloc[0]
+    assert row["cardinality"] == 2
+    assert row["missing_pct"] == pytest.approx(100 / 3, abs=0.01)
+
+
+def test_profiler_keeps_long_arrays_distinct():
+    a = np.arange(2000)
+    b = a.copy()
+    b[1000] = -1  # inside the part that str() of an array leaves out
+    df = pd.DataFrame({"nested": pd.Series([a, b, {"k": a}, {"k": b}], dtype=object)})
+    assert profiler(df).summary["cardinality"].iloc[0] == 4
+def test_profiler_leakage_with_missing_class_labels():
+    labels = ["yes", "no"] * 50
+    df = pd.DataFrame({
+        "copy_number": [int(v == "yes") for v in labels],
+        "copy_text": labels,
+        "y": [None] * 10 + labels[10:],
+    })
+    errors = {(f.column, f.code) for f in profiler(df, target="y").errors}
+    assert errors == {("copy_number", "leakage"), ("copy_text", "leakage")}
+
+
+def test_profiler_no_leakage_for_single_class_target():
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({
+        "text": rng.choice(["a", "b", "c"], 100),
+        "y": ["yes"] * 50 + [None] * 50,
+    })
+    assert "leakage" not in {f.code for f in profiler(df, target="y").findings}
+
+
+def test_profiler_no_leakage_for_sparse_labels():
+    rng = np.random.default_rng(0)
+    y = np.full(1000, None, dtype=object)
+    y[rng.choice(1000, 20, replace=False)] = rng.choice(["yes", "no"], 20)
+    df = pd.DataFrame({"text": [f"c{v}" for v in rng.integers(0, 400, 1000)], "y": y})
+    assert "leakage" not in {f.code for f in profiler(df, target="y").findings}
 
 
 def test_profiler_unused_target_category_is_not_imbalance():

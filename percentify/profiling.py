@@ -132,7 +132,35 @@ def _encode_target(target: pd.Series) -> tuple[np.ndarray, bool]:
     if pd.api.types.is_numeric_dtype(target) and not pd.api.types.is_bool_dtype(target):
         return target.to_numpy(dtype=float), False
     codes, _ = pd.factorize(target)
-    return codes.astype(float), True
+    return np.where(codes < 0, np.nan, codes), True  # -1 marks a missing label
+
+
+def _plain(value):
+    """Prepare ``value`` for ``str``: full arrays, sorted dict keys and sets."""
+    if isinstance(value, np.ndarray):
+        value = value.tolist()
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _plain(value[k]) for k in sorted(value, key=repr)}
+    if isinstance(value, set):
+        return ("set", sorted((_plain(v) for v in value), key=repr))
+    return value
+
+
+def _stringify_unhashable(df: pd.DataFrame) -> pd.DataFrame:
+    """Copy of ``df`` with unhashable cells as text, so they can be counted."""
+    out = df.copy(deep=False)
+    for i, (_, col) in enumerate(df.items()):
+        try:
+            col.nunique()
+        except (TypeError, NotImplementedError):  # NotImplementedError: Arrow types
+            text = col.map(
+                lambda v: v if pd.api.types.is_hashable(v) else str(_plain(v)),
+                na_action="ignore",
+            )
+            out.isetitem(i, text.astype(object))
+    return out
 
 
 def _summarize(df: pd.DataFrame):
@@ -417,7 +445,8 @@ def check_leakage(df: pd.DataFrame, targets) -> list[Finding]:
                 if nun <= 1 or nun >= 0.5 * n:
                     continue  # constant or id-like handled elsewhere
                 tmp = pd.DataFrame({"f": s.astype("object"), "y": y}).dropna()
-                if len(tmp) < 10:
+                if (len(tmp) < 10 or tmp["y"].nunique() < 2
+                        or tmp["f"].nunique() >= 0.5 * len(tmp)):
                     continue
                 purity = (tmp.groupby("f")["y"]
                           .agg(lambda g: g.value_counts(normalize=True).max())
@@ -700,7 +729,7 @@ def profiler(data, target=None) -> ProfileReport:
         ``.errors``, ``.warnings``, ``.issues`` and ``.to_frame()`` for
         programmatic use.
     """
-    df = _to_pandas(data)
+    df = _stringify_unhashable(_to_pandas(data))
 
     # Normalise target(s) to a list of names, then set them aside.
     if target is None:
