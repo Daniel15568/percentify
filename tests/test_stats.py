@@ -620,6 +620,16 @@ def test_imbalance_sorted_descending():
     assert imbalance(s)["count"].tolist() == [50, 40, 10]
 
 
+def test_imbalance_ignores_unused_categories():
+    s = pd.Series(pd.Categorical(["a"] * 10 + ["b"] * 10, categories=["a", "b", "c"]))
+    result = imbalance(s)
+    assert sorted(result["class"]) == ["a", "b"]
+    summary = result.attrs["summary"]
+    assert summary["n_classes"] == 2
+    assert summary["imbalance_ratio"] == 1.0
+    assert summary["entropy_pct"] == 100.0
+
+
 def test_imbalance_summary_attrs():
     s = pd.Series(["No"] * 850 + ["Yes"] * 150)
     summary = imbalance(s).attrs["summary"]

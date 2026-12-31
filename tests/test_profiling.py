@@ -318,3 +318,9 @@ def test_profiler_no_leakage_for_sparse_labels():
     y[rng.choice(1000, 20, replace=False)] = rng.choice(["yes", "no"], 20)
     df = pd.DataFrame({"text": [f"c{v}" for v in rng.integers(0, 400, 1000)], "y": y})
     assert "leakage" not in {f.code for f in profiler(df, target="y").findings}
+
+
+def test_profiler_unused_target_category_is_not_imbalance():
+    y = pd.Categorical(["a"] * 30 + ["b"] * 30, categories=["a", "b", "c"])
+    report = profiler(pd.DataFrame({"x": range(60), "y": y}), target="y")
+    assert "imbalance" not in {f.code for f in report.findings}
