@@ -319,6 +319,18 @@ def test_permutation_test_too_few_warns():
     assert np.isnan(result)
 
 
+def test_permutation_test_counts_ties():
+    # 2 of the C(8, 4) = 70 splits are at least as extreme as the observed one.
+    a, b = [1.1, 2.2, 3.3, 4.4], [5.5, 6.6, 7.7, 8.8]
+    p = permutation_test(a, b, n_permutations=20_000, random_state=0)
+    assert p == pytest.approx(2 / 70, abs=0.004)
+
+
+def test_permutation_test_equal_samples():
+    # The observed difference is zero up to rounding, so every split counts.
+    assert permutation_test([0.1, 0.2, 0.3], [0.3, 0.2, 0.1], random_state=0) == 1.0
+
+
 # ===== effect_size =====
 
 def test_effect_size_numeric_columns():
