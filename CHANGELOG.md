@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Updated documentation, repository, and badge links for the move to `Daniel15568/percentify`.
+- `effect_size()`: Cohen's h labels now use the cut points 0.2, 0.5 and 0.8. Binary outcomes with h below 0.8 get a label one level lower than before.
 
 ---
 
