@@ -94,6 +94,17 @@ def test_change_non_numeric_series_warns():
     assert result.isna().all()
 
 
+@pytest.mark.parametrize("dtype", ["int64", "float64", "Int64", "Float64"])
+def test_change_period_over_period_negative_old(dtype):
+    values = [-10, -5, -5, -20, 20, 10]
+    expected = [change(a, b) for a, b in zip(values, values[1:])]
+    assert expected == [50.0, 0.0, -300.0, 200.0, -50.0]
+
+    s = pd.Series(values, dtype=dtype)
+    assert change(s).iloc[1:].tolist() == expected
+    assert change(pd.DataFrame({"profit": s}))["profit"].iloc[1:].tolist() == expected
+
+
 def test_change_two_columns():
     df = pd.DataFrame({"old": [100, 200, 50], "new": [150, 150, 100]})
     result = change(df["old"], df["new"])
