@@ -137,6 +137,13 @@ def _backend_aware(func):
     return wrapper
 
 
+def _period_change(data):
+    """Percentage change from the previous row, relative to its absolute value."""
+    result = data.pct_change(fill_method=None) * 100.0
+    # pct_change divides by the signed value, so -10 -> -5 would be a decrease.
+    return result.mask((data.shift() < 0).fillna(False), 0.0 - result)
+
+
 @_backend_aware
 def change(old, new=None, decimals: Optional[int] = 2):
     """
@@ -174,7 +181,7 @@ def change(old, new=None, decimals: Optional[int] = 2):
             _warn(f"change expects numeric data, but got a non-numeric Series "
                   f"(dtype: {old.dtype}). Returning NaN. Encode or select a numeric column.")
             return pd.Series([float("nan")] * len(old), index=old.index)
-        result = old.pct_change(fill_method=None) * 100.0
+        result = _period_change(old)
         return result if decimals is None else result.round(decimals)
 
     # One DataFrame: period-over-period change for every numeric column.
@@ -183,7 +190,7 @@ def change(old, new=None, decimals: Optional[int] = 2):
         if numeric.shape[1] == 0:
             _warn("Numeric columns required: no numeric columns found for change.")
             return numeric
-        result = numeric.pct_change(fill_method=None) * 100.0
+        result = _period_change(numeric)
         return result if decimals is None else result.round(decimals)
 
     if new is None:
