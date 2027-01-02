@@ -318,3 +318,26 @@ def test_profiler_no_leakage_for_sparse_labels():
     y[rng.choice(1000, 20, replace=False)] = rng.choice(["yes", "no"], 20)
     df = pd.DataFrame({"text": [f"c{v}" for v in rng.integers(0, 400, 1000)], "y": y})
     assert "leakage" not in {f.code for f in profiler(df, target="y").findings}
+
+
+@pytest.mark.parametrize("columns", [range(4), ["a", 1, 2, 3]])
+def test_profiler_non_string_column_names(columns):
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=100)
+    df = pd.DataFrame(np.column_stack([x, 2 * x, np.ones(100), x > 0]), columns=columns)
+
+    found = {(f.column, f.code) for f in profiler(df).findings}
+    assert (2, "constant") in found
+    assert (f"{columns[0]} \u27f7 1", "collinear") in found
+
+
+def test_profiler_numpy_array():
+    x = np.random.default_rng(0).normal(size=100)
+    found = {f.code for f in profiler(np.column_stack([x, 2 * x, np.ones(100)])).findings}
+    assert {"collinear", "constant"} <= found
+
+
+def test_profiler_integer_target():
+    df = pd.DataFrame({0: np.arange(100.0), 1: ["yes", "no"] * 50})
+    assert profiler(df, target=1).target == [1]
+    assert profiler(df, target=[1]).target == [1]
