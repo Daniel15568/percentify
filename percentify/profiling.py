@@ -734,7 +734,7 @@ def profiler(data, target=None) -> ProfileReport:
     # Normalise target(s) to a list of names, then set them aside.
     if target is None:
         wanted = []
-    elif isinstance(target, str):
+    elif pd.api.types.is_scalar(target):
         wanted = [target]
     else:
         wanted = list(target)
@@ -756,7 +756,7 @@ def profiler(data, target=None) -> ProfileReport:
         except Exception as exc:  # a broken check must never sink the report
             warnings.warn(f"{check.__name__} failed: {exc}", PercentifyWarning, stacklevel=2)
 
-    findings.sort(key=lambda f: (_SEVERITY_ORDER[f.severity], f.column))
+    findings.sort(key=lambda f: (_SEVERITY_ORDER[f.severity], str(f.column)))
 
     summary, sparks = _summarize(df)
     target_summary = _summarize_target(targets) if targets else None
